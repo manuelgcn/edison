@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "Edison.Admin": {
+      "commandName": "Project",
+      "environmentVariables": {
+        "ESTADISTICAS_URL": "http://localhost:5003"
+      }
+    }
+  }
+}

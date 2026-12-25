@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EDISON · Pagos</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 60rem; margin: 0 auto; padding: 1rem; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border-bottom: 1px solid #ccc; padding: .4rem; text-align: left; }
+    /* Vacío no se ve, pero sigue en la página: con display:none el lector de pantalla no anuncia el aviso. */
+    #mensaje:not(:empty) { padding: .5rem; background: #fdecea; }
+  </style>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <h1>EDISON · Pagos</h1>
+  <p id="mensaje" role="status" aria-live="polite"></p>
+
+  <!-- CWP1 (OPRED-129) -->
+  <section id="sesion">
+    <h2>Sesión</h2>
+    <!-- post: aunque app.js no cargue, la contraseña nunca va en la URL -->
+    <form id="form-login" method="post">
+      <label>Usuario <input name="usuario" autocomplete="username" required></label>
+      <label>Contraseña <input name="password" type="password" autocomplete="current-password" required></label>
+      <button type="submit">Entrar</button>
+    </form>
+    <p id="sesion-activa" hidden>Sesión de <strong id="usuario-activo"></strong>.
+      <button type="button" id="salir">Salir</button></p>
+  </section>
+
+  <!-- CWP2 y CWP3 (OPRED-130 y OPRED-131) -->
+  <section id="catalogo">
+    <h2>Catálogo</h2>
+    <p id="estado-catalogo" role="status" aria-live="polite"></p>
+    <table>
+      <thead><tr><th>Modelo</th><th>Precio</th><th>Disponibles</th></tr></thead>
+      <tbody id="filas-catalogo"></tbody>
+    </table>
+  </section>
+
+  <!-- CWP4 (OPRED-135) -->
+  <section id="reservas" hidden>
+    <h2>Mis reservas confirmadas</h2>
+    <!-- SC3: a esta URL avisa el servicio de comprobantes cuando el comprobante de la venta está listo -->
+    <label>URL del webhook (opcional) <input id="webhook" type="url" placeholder="https://…"></label>
+    <table>
+      <thead><tr><th>Reserva</th><th>Modelo</th><th>Precio</th><th></th></tr></thead>
+      <tbody id="filas-reservas"></tbody>
+    </table>
+  </section>
+
+  <section id="pagos" hidden>
+    <h2>Mis pagos</h2>
+    <table>
+      <thead><tr><th>Pago</th><th>Reserva</th><th>Monto</th><th>Estado</th></tr></thead>
+      <tbody id="filas-pagos"></tbody>
+    </table>
+  </section>
+</body>
+</html>

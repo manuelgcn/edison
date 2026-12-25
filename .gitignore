@@ -1,0 +1,9 @@
+bin/
+obj/
+.idea/
+.vs/
+*.user
+imagenes/
+descargas/
+.env
+data/

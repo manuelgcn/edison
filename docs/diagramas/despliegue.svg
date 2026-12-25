@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 408" font-family="Times New Roman, serif" font-size="12">
+  <rect width="100%" height="100%" fill="#fff"/>
+  <!-- Ilustración 2: diagrama de despliegue UML (docker-compose.yml). -->
+  <defs>
+    <marker id="punta" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,0.5 L9.5,5 L0,9.5" fill="none" stroke="#000" stroke-width="1.3"/>
+    </marker>
+  </defs>
+  <style>
+    text { fill: #000; }
+    .c { text-anchor: middle; }
+    .fin { text-anchor: end; }
+    .chico { font-size: 11px; }
+    .nombre { font-weight: bold; }
+    .instancia { text-decoration: underline; }
+    .caja { fill: #fff; stroke: #000; stroke-width: 1.2; }
+    .camino { fill: none; stroke: #000; stroke-width: 1.2; }
+    .montaje { fill: none; stroke: #000; stroke-width: 1.1; stroke-dasharray: 5 3; marker-end: url(#punta); }
+  </style>
+
+  <!-- Nodo host -->
+  <path class="caja" d="M10,22 l10,-10 h612 l-10,10 z"/>
+  <path class="caja" d="M622,22 l10,-10 v376 l-10,10 z"/>
+  <rect class="caja" x="10" y="22" width="612" height="376"/>
+  <text class="chico" x="20" y="40">«device»</text>
+  <text class="nombre" x="20" y="55">Computadora <tspan font-style="italic">host</tspan></text>
+
+  <!-- Entorno de ejecución Docker -->
+  <path class="caja" d="M24,74 l8,-8 h584 l-8,8 z"/>
+  <path class="caja" d="M608,74 l8,-8 v240 l-8,8 z"/>
+  <rect class="caja" x="24" y="74" width="584" height="240"/>
+  <text class="chico" x="34" y="91">«executionEnvironment»</text>
+  <text class="nombre" x="34" y="106">Docker, red edison</text>
+
+  <!-- Contenedores -->
+  <path class="caja" d="M40,126 l8,-8 h156 l-8,8 z"/>
+  <path class="caja" d="M196,126 l8,-8 v120 l-8,8 z"/>
+  <rect class="caja" x="40" y="126" width="156" height="120"/>
+  <text class="c chico" x="118" y="143">«container»</text>
+  <text class="c instancia" x="118" y="158">cliente : edison-cliente</text>
+  <rect class="caja" x="56" y="174" width="124" height="40"/>
+  <path class="caja" d="M164,178 h7 l4,4 v10 h-11 z M171,178 v4 h4"/>
+  <text class="c chico" x="118" y="189">«artifact»</text>
+  <text class="c" x="118" y="205">Edison.Client.dll</text>
+
+  <path class="caja" d="M240,126 l8,-8 h156 l-8,8 z"/>
+  <path class="caja" d="M396,126 l8,-8 v120 l-8,8 z"/>
+  <rect class="caja" x="240" y="126" width="156" height="120"/>
+  <text class="c chico" x="318" y="143">«container»</text>
+  <text class="c instancia" x="318" y="158">servidor : edison-servidor</text>
+  <rect class="caja" x="256" y="174" width="124" height="40"/>
+  <path class="caja" d="M364,178 h7 l4,4 v10 h-11 z M371,178 v4 h4"/>
+  <text class="c chico" x="318" y="189">«artifact»</text>
+  <text class="c" x="318" y="205">Edison.Server.dll</text>
+
+  <path class="caja" d="M440,126 l8,-8 h156 l-8,8 z"/>
+  <path class="caja" d="M596,126 l8,-8 v120 l-8,8 z"/>
+  <rect class="caja" x="440" y="126" width="156" height="120"/>
+  <text class="c chico" x="518" y="143">«container»</text>
+  <text class="c instancia" x="518" y="158">db : mysql:8.4</text>
+  <rect class="caja" x="456" y="174" width="124" height="40"/>
+  <path class="caja" d="M564,178 h7 l4,4 v10 h-11 z M571,178 v4 h4"/>
+  <text class="c chico" x="518" y="189">«artifact»</text>
+  <text class="c" x="518" y="205">init.sql</text>
+
+  <!-- Caminos de comunicación -->
+  <path class="camino" d="M204,198 H240"/>
+  <text class="c chico" x="222" y="181">«TCP»</text>
+  <text class="c chico" x="222" y="193">6000</text>
+  <text class="chico" x="207" y="211">*</text>
+  <text class="fin chico" x="237" y="211">1</text>
+  <path class="camino" d="M404,198 H440"/>
+  <text class="c chico" x="422" y="181">«TCP»</text>
+  <text class="c chico" x="422" y="193">3306</text>
+  <text class="chico" x="407" y="211">1</text>
+  <text class="fin chico" x="437" y="211">1</text>
+
+  <!-- Volumen de la base -->
+  <path class="montaje" d="M536,246 V268"/>
+  <text class="fin chico" x="530" y="262">/var/lib/mysql</text>
+  <rect class="caja" x="486" y="268" width="100" height="34"/>
+  <text class="c chico" x="536" y="282">«volume»</text>
+  <text class="c" x="536" y="297">edison-db</text>
+
+  <!-- Carpetas del host montadas en los contenedores -->
+  <path class="montaje" d="M90,246 V340"/>
+  <text class="chico" x="94" y="282">/app/descargas</text>
+  <path class="montaje" d="M180,246 V340"/>
+  <text class="chico" x="184" y="282">/app/subir (ro)</text>
+  <path class="montaje" d="M300,246 V340"/>
+  <text class="chico" x="304" y="282">/app/imagenes</text>
+  <path class="montaje" d="M388,246 V340"/>
+  <text class="chico" x="392" y="282">/app/comprobantes</text>
+
+  <rect class="caja" x="38" y="340" width="104" height="38"/>
+  <text class="c chico" x="90" y="355">«carpeta»</text>
+  <text class="c" x="90" y="371">data/descargas</text>
+  <rect class="caja" x="150" y="340" width="104" height="38"/>
+  <text class="c chico" x="202" y="355">«carpeta»</text>
+  <text class="c" x="202" y="371">data/subir</text>
+  <rect class="caja" x="264" y="340" width="104" height="38"/>
+  <text class="c chico" x="316" y="355">«carpeta»</text>
+  <text class="c" x="316" y="371">data/imagenes</text>
+  <rect class="caja" x="380" y="340" width="112" height="38"/>
+  <text class="c chico" x="436" y="355">«carpeta»</text>
+  <text class="c" x="436" y="371">data/comprobantes</text>
+
+  <path class="caja" d="M504,326 H602 L612,336 V390 H504 Z"/>
+  <path d="M602,326 V336 H612" fill="none" stroke="#000" stroke-width="1.2"/>
+  <text class="chico" x="511" y="342">Punteadas: bind</text>
+  <text class="chico" x="511" y="356">mounts y volumen,</text>
+  <text class="chico" x="511" y="370">con la ruta en el</text>
+  <text class="chico" x="511" y="384">contenedor</text>
+</svg>

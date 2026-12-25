@@ -1,0 +1,114 @@
+@host = http://localhost:5001
+@usuario = bruno
+@reserva = 1
+@pago = 1
+@usuarioWebhook = carla
+@reservaWebhook = 2
+
+### Registrar un pago (201)
+POST {{host}}/pagos
+Content-Type: application/json
+
+{
+  "reservaId": {{reserva}},
+  "usuario": "{{usuario}}"
+}
+
+### Registrar un pago con webhook (201)
+POST {{host}}/pagos
+Content-Type: application/json
+
+{
+  "reservaId": {{reservaWebhook}},
+  "usuario": "{{usuarioWebhook}}",
+  "webhookUrl": "https://example.com/webhook"
+}
+
+### Repetir el primer pago: la reserva ya tiene pago (409)
+POST {{host}}/pagos
+Content-Type: application/json
+
+{
+  "reservaId": {{reserva}},
+  "usuario": "{{usuario}}"
+}
+
+### Reserva inexistente (404)
+POST {{host}}/pagos
+Content-Type: application/json
+
+{
+  "reservaId": 9999,
+  "usuario": "{{usuario}}"
+}
+
+### Reserva de otro usuario (404)
+POST {{host}}/pagos
+Content-Type: application/json
+
+{
+  "reservaId": {{reserva}},
+  "usuario": "ana"
+}
+
+### Cuerpo inválido (422)
+POST {{host}}/pagos
+Content-Type: application/json
+
+{
+  "reservaId": 0,
+  "usuario": ""
+}
+
+### Falta usuario (422)
+POST {{host}}/pagos
+Content-Type: application/json
+
+{
+  "reservaId": {{reserva}}
+}
+
+### JSON mal formado (400)
+POST {{host}}/pagos
+Content-Type: application/json
+
+{
+  "reservaId": {{reserva}},
+  "usuario": {{usuario}}
+}
+
+### SGP3 · Consultar el primer pago registrado (200 en una base recién creada)
+GET {{host}}/pagos/{{pago}}
+
+### SGP3 · Pago inexistente (404)
+GET {{host}}/pagos/9999
+
+### SGP3 · Pagos de una reserva (200; [] si no tiene)
+GET {{host}}/reservas/{{reserva}}/pagos
+
+### SGP3 · Reserva inexistente (404)
+GET {{host}}/reservas/9999/pagos
+
+### CWP4 · Pagos de un usuario, filtro por query string (200)
+GET {{host}}/pagos?usuario={{usuario}}
+
+### SGP3 · Todos los pagos, sin filtro (200)
+GET {{host}}/pagos
+
+### SGP2 · Procesar el primer pago como acreditado (200; el servidor registra la venta)
+POST {{host}}/pagos/{{pago}}/procesamiento?resultado=acreditado
+
+### SGP2 · Procesarlo de nuevo (409)
+POST {{host}}/pagos/{{pago}}/procesamiento?resultado=rechazado
+
+### SGP2 · Rechazar un pago Pendiente: registrar antes otro y cambiar el id (200; libera la reserva)
+POST {{host}}/pagos/{{pago}}/procesamiento?resultado=rechazado
+
+### SGP2 · Resultado al azar, como el botón Pagar de la web
+POST {{host}}/pagos/{{pago}}/procesamiento
+
+### SGP2 · Resultado inválido (400)
+POST {{host}}/pagos/{{pago}}/procesamiento?resultado=pendiente
+
+### SGP2 · Pago inexistente (404)
+POST {{host}}/pagos/9999/procesamiento

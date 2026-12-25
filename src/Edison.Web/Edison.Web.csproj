@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- Protocol por Configuracion y ClavesConfig; Contratos por el cliente gRPC, ErrorApi y ContratoJson. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Edison.Protocol\Edison.Protocol.csproj" />
+    <ProjectReference Include="..\Edison.Contratos\Edison.Contratos.csproj" />
+  </ItemGroup>
+
+  <!-- Grpc.Net.Client: la misma versión que Grpc.Core.Api y Grpc.Tools en Contratos. RabbitMQ.Client: la de
+       los otros consumidores. JwtBearer: la 10.0 de ASP.NET (la 11 pide net11.0), para validar el JWT de CWP1. -->
+  <ItemGroup>
+    <PackageReference Include="Grpc.Net.Client" Version="2.85.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
+    <PackageReference Include="RabbitMQ.Client" Version="7.2.2" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

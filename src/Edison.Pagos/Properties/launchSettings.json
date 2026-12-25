@@ -1,0 +1,13 @@
+﻿{
+  "profiles": {
+    "Edison.Pagos": {
+      "commandName": "Project",
+      "environmentVariables": {
+        "ASPNETCORE_HTTP_PORTS": "5001",
+        "SERVIDOR_GRPC_URL": "http://localhost:5000",
+        "SEGUNDOS_PROCESAMIENTO_PAGO": "3",
+        "RABBITMQ_HOST": "localhost"
+      }
+    }
+  }
+}

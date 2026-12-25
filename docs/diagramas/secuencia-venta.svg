@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 728" font-family="Times New Roman, serif" font-size="11.5">
+  <rect width="100%" height="100%" fill="#fff"/>
+  <!-- Diagrama de secuencia UML de una venta: pagar, acreditar, registrar la venta, comprobante y
+       estadísticas (docs/arquitectura-ob3.md §5; ConsumidorPagos.cs, ServicioGrpc.cs). -->
+  <defs>
+    <marker id="abierta" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,0.5 L9.5,5 L0,9.5" fill="none" stroke="#000" stroke-width="1.3"/>
+    </marker>
+    <marker id="llena" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,0.5 L10,5 L0,9.5 Z" fill="#000"/>
+    </marker>
+  </defs>
+  <style>
+    text { fill: #000; }
+    .c { text-anchor: middle; }
+    .fin { text-anchor: end; }
+    .cabeza { font-size: 12px; }
+    .chico { font-size: 10.5px; }
+    /* Un halo blanco para que las líneas de vida no tapen las etiquetas que las cruzan. */
+    .msj { paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
+    .caja { fill: #fff; stroke: #000; stroke-width: 1.2; }
+    .vida { fill: none; stroke: #000; stroke-width: 1; stroke-dasharray: 5 4; }
+    .sinc { fill: none; stroke: #000; stroke-width: 1.1; marker-end: url(#llena); }
+    .asinc { fill: none; stroke: #000; stroke-width: 1.1; marker-end: url(#abierta); }
+    .resp { fill: none; stroke: #000; stroke-width: 1.1; stroke-dasharray: 5 3; marker-end: url(#abierta); }
+    .fragmento { fill: none; stroke: #000; stroke-width: 1.1; }
+  </style>
+
+  <!-- Líneas de vida -->
+  <path class="vida" d="M50,38 V718 M165,38 V718 M280,38 V718 M400,38 V718 M525,38 V718 M645,38 V718 M760,38 V718 M870,38 V718"/>
+  <rect class="caja" x="8" y="8" width="84" height="30"/>
+  <text class="c cabeza" x="50" y="28">:Navegador</text>
+  <rect class="caja" x="133" y="8" width="64" height="30"/>
+  <text class="c cabeza" x="165" y="28">:Web</text>
+  <rect class="caja" x="246" y="8" width="68" height="30"/>
+  <text class="c cabeza" x="280" y="28">:Pagos</text>
+  <rect class="caja" x="360" y="8" width="80" height="30"/>
+  <text class="c cabeza" x="400" y="28">:Servidor</text>
+  <rect class="caja" x="481" y="8" width="88" height="30"/>
+  <text class="c cabeza" x="525" y="28">:RabbitMQ</text>
+  <rect class="caja" x="595" y="8" width="100" height="30"/>
+  <text class="c cabeza" x="645" y="28">:Estadísticas</text>
+  <rect class="caja" x="705" y="8" width="110" height="30"/>
+  <text class="c cabeza" x="760" y="28">:Comprobantes</text>
+  <rect class="caja" x="820" y="8" width="112" height="30"/>
+  <text class="c cabeza" x="876" y="28">:Webhook externo</text>
+
+  <!-- Registrar el pago -->
+  <path class="sinc" d="M50,64 H165"/>
+  <text class="c msj" x="107" y="59">POST /api/pagos</text>
+  <path class="sinc" d="M165,90 H280"/>
+  <text class="c msj" x="222" y="85">POST /pagos</text>
+  <path class="sinc" d="M280,116 H400"/>
+  <text class="c msj" x="340" y="111">AsociarPago (gRPC)</text>
+  <path class="resp" d="M400,140 H280"/>
+  <text class="c msj" x="340" y="135">monto</text>
+  <path class="resp" d="M280,164 H165"/>
+  <text class="c msj" x="222" y="159">201 Pendiente</text>
+
+  <!-- Procesarlo -->
+  <path class="sinc" d="M165,192 H280"/>
+  <text class="c msj chico" x="222" y="187">POST …/procesamiento</text>
+
+  <!-- alt: acreditado o rechazado -->
+  <rect class="fragmento" x="14" y="206" width="918" height="506"/>
+  <path class="caja" d="M14,206 H50 V218 L44,224 H14 Z"/>
+  <text x="20" y="219" font-weight="bold">alt</text>
+  <text x="56" y="220">[acreditado]</text>
+
+  <path class="asinc" d="M280,240 H525"/>
+  <text class="c msj" x="340" y="235">PagoAcreditado</text>
+  <text class="c msj chico" x="462" y="235">a pagos.acreditados</text>
+  <path class="resp" d="M280,264 H165"/>
+  <text class="c msj" x="222" y="259">Acreditado</text>
+  <path class="resp" d="M165,288 H50"/>
+  <text class="c msj" x="107" y="283">pago acreditado</text>
+
+  <path class="asinc" d="M525,316 H400"/>
+  <text class="c msj" x="462" y="311">PagoAcreditado</text>
+  <path class="sinc" d="M400,334 H420 V352 H400"/>
+  <text class="fin msj" x="394" y="340">registra la venta:</text>
+  <text class="fin msj" x="394" y="353">Vendida + INSERT</text>
+  <path class="sinc" d="M400,380 H525"/>
+  <text class="c msj" x="462" y="375">venta.registrada</text>
+  <path class="resp" d="M525,402 H400"/>
+  <text class="c msj" x="462" y="397">confirm</text>
+  <path class="asinc" d="M400,426 H525"/>
+  <text class="c msj" x="462" y="421">ack del pago</text>
+
+  <path class="asinc" d="M525,454 H645"/>
+  <text class="c msj" x="585" y="449">venta.registrada</text>
+  <path class="asinc" d="M525,480 H760"/>
+  <text class="c msj" x="702" y="475">venta.registrada</text>
+  <path class="sinc" d="M760,496 H780 V514 H760"/>
+  <text class="fin msj" x="754" y="502">genera el</text>
+  <text class="fin msj" x="754" y="515">comprobante</text>
+
+  <!-- opt: el pago traía webhookUrl -->
+  <rect class="fragmento" x="700" y="528" width="226" height="58"/>
+  <path class="caja" d="M700,528 H736 V540 L730,546 H700 Z"/>
+  <text x="706" y="541" font-weight="bold">opt</text>
+  <text class="chico msj" x="767" y="541">[con webhookUrl]</text>
+  <path class="sinc" d="M760,570 H870"/>
+  <text class="c msj" x="815" y="565">POST aviso</text>
+
+  <!-- [rechazado] -->
+  <path class="fragmento" d="M14,602 H932" stroke-dasharray="6 4"/>
+  <text class="msj" x="56" y="617">[rechazado]</text>
+  <path class="sinc" d="M280,634 H400"/>
+  <text class="c msj" x="340" y="629">LiberarPago (gRPC)</text>
+  <path class="resp" d="M400,656 H280"/>
+  <text class="c msj" x="340" y="651">ok</text>
+  <path class="resp" d="M280,678 H165"/>
+  <text class="c msj" x="222" y="673">Rechazado</text>
+  <path class="resp" d="M165,700 H50"/>
+  <text class="c msj" x="107" y="695">pago rechazado</text>
+</svg>

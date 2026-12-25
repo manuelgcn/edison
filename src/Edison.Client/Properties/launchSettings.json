@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "Edison.Client": {
+      "commandName": "Project",
+      "environmentVariables": {
+        "SERVIDOR_HOST": "localhost",
+        "SERVIDOR_PUERTO": "6000",
+        "CARPETA_DESCARGAS": "descargas"
+      }
+    }
+  }
+}

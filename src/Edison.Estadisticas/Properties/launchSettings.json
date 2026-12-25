@@ -1,0 +1,11 @@
+{
+  "profiles": {
+    "Edison.Estadisticas": {
+      "commandName": "Project",
+      "environmentVariables": {
+        "ASPNETCORE_HTTP_PORTS": "5003",
+        "RABBITMQ_HOST": "localhost"
+      }
+    }
+  }
+}

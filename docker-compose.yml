@@ -1,0 +1,230 @@
+# Se levanta desde la raíz, con el .env copiado de .env.example:
+#   docker compose up -d --build        db + rabbitmq + servidor + pagos + web + estadísticas + comprobantes
+#   docker compose run --rm cliente     un cliente por terminal (SR2)
+#   docker compose run --rm admin       el cliente administrativo (CA1 y CA2)
+# Criterio: los secretos (contraseñas y clave del JWT) salen todos del .env, con :? para que compose avise si
+# falta alguno. Lo que queda escrito acá son nombres de servicios de la red de compose (db, rabbitmq, servidor,
+# pagos) y datos no secretos (bases, usuario de MySQL, puertos, zona horaria).
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: edison
+      MYSQL_USER: edison
+      # Con :? compose no arranca si falta el .env, en lugar de seguir con contraseñas vacías (§6.2).
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?copiar .env.example a .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?copiar .env.example a .env}
+      TZ: America/Montevideo
+    volumes:
+      # edison-db-ob3 y no edison-db, el nombre del Ob2: con ese volumen viejo MySQL no correría db/init.sql.
+      - edison-db-ob3:/var/lib/mysql
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    # Publicado para correr el servidor con dotnet run desde el host.
+    ports:
+      - "3306:3306"
+    networks:
+      - edison
+    # Por TCP (127.0.0.1) y no por socket: mientras corre init.sql MySQL levanta sin red, y así no
+    # queda healthy antes de terminar de cargar los datos.
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  rabbitmq:
+    # La del teórico de MOM: trae la consola web en 15672.
+    image: rabbitmq:4-management
+    # RabbitMQ guarda los datos bajo rabbit@<hostname>: sin un hostname fijo, al recrear el contenedor
+    # cambia y arranca vacío aunque el volumen sea el mismo.
+    hostname: rabbitmq
+    environment:
+      # guest solo entra desde localhost, así que desde otro contenedor fallaría: va un usuario propio.
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USUARIO:?copiar .env.example a .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?copiar .env.example a .env}
+    # Sin el volumen, recrear el contenedor pierde los mensajes persistentes (decisiones §7.7).
+    volumes:
+      - edison-rabbitmq:/var/lib/rabbitmq
+    # 5672 (AMQP) para los servicios corridos con dotnet run; 15672 es la consola web.
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    networks:
+      - edison
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  servidor:
+    build:
+      context: .
+      dockerfile: src/Edison.Server/Dockerfile
+    image: edison-servidor
+    # El resto de las variables (IP, puerto, carpetas, TZ) son los defaults del ENV del Dockerfile.
+    environment:
+      DB_CONEXION: Server=db;Port=3306;Database=edison;User ID=edison;Password=${MYSQL_PASSWORD:?copiar .env.example a .env}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USUARIO: ${RABBITMQ_USUARIO:?copiar .env.example a .env}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?copiar .env.example a .env}
+    # Publicados para conectar desde el host un cliente con dotnet run (6000) y pagos o Postman por gRPC (5000).
+    ports:
+      - "6000:6000"
+      - "5000:5000"
+    # Bind mounts (decisiones §6.3): la letra pide ver desde el host las imágenes de los modelos y los
+    # comprobantes (§6.4). Docker crea las carpetas de ./data si no existen.
+    volumes:
+      - ./data/imagenes:/app/imagenes
+      - ./data/comprobantes:/app/comprobantes
+    networks:
+      - edison
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    # docker stop (SIGTERM) lo cierra ordenado (decisiones §6.5). El stdin abierto es solo para
+    # escribir 'salir' con docker compose attach servidor; sin él el servidor igual queda corriendo.
+    stdin_open: true
+
+  cliente:
+    build:
+      context: .
+      dockerfile: src/Edison.Client/Dockerfile
+    image: edison-cliente
+    # descargas: lo que baja el cliente se ve desde el host. subir: el cliente lee las imágenes de su
+    # propio disco, así que dentro del contenedor solo ve lo que se deja en ./data/subir; al subir una
+    # imagen la ruta es /app/subir/<archivo>.
+    volumes:
+      - ./data/descargas:/app/descargas
+      - ./data/subir:/app/subir:ro
+    networks:
+      - edison
+    depends_on:
+      - servidor
+    # Es de consola: se lanza con docker compose run, que le da la terminal. El perfil evita que
+    # docker compose up lo levante sin nadie que escriba.
+    profiles:
+      - cliente
+    stdin_open: true
+    tty: true
+
+  pagos:
+    build:
+      context: .
+      dockerfile: src/Edison.Pagos/Dockerfile
+    image: edison-pagos
+    # Puerto, TZ y SEGUNDOS_PROCESAMIENTO_PAGO son los defaults del ENV del Dockerfile. La base es
+    # edison_pagos, no edison (§7.6).
+    environment:
+      DB_CONEXION: Server=db;Port=3306;Database=edison_pagos;User ID=edison;Password=${MYSQL_PASSWORD:?copiar .env.example a .env}
+      SERVIDOR_GRPC_URL: http://servidor:5000
+      NOTIFICAR_PAGOS_ACREDITADOS: ${NOTIFICAR_PAGOS_ACREDITADOS:?copiar .env.example a .env}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USUARIO: ${RABBITMQ_USUARIO:?copiar .env.example a .env}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?copiar .env.example a .env}
+    # Publicado para Postman; la web del compose lo llama por la red (pagos:5001).
+    ports:
+      - "5001:5001"
+    networks:
+      - edison
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: src/Edison.Web/Dockerfile
+    image: edison-web
+    # Puerto, JWT_MINUTOS y TZ son los defaults del ENV del Dockerfile. Adentro de la red se llega a los otros
+    # servicios por su nombre, no por localhost (teórico de Docker).
+    environment:
+      SERVIDOR_GRPC_URL: http://servidor:5000
+      PAGOS_URL: http://pagos:5001
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USUARIO: ${RABBITMQ_USUARIO:?copiar .env.example a .env}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?copiar .env.example a .env}
+      JWT_CLAVE: ${JWT_CLAVE:?copiar .env.example a .env}
+    # La página se abre desde el navegador del host: http://localhost:5002.
+    ports:
+      - "5002:5002"
+    networks:
+      - edison
+    # Espera al broker sano, como el resto (§7.7). Servidor y pagos solo se arrancan con ella: sin ellos la web
+    # igual sirve la página y responde 503, como pagos sin el servidor.
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      servidor:
+        condition: service_started
+      pagos:
+        condition: service_started
+
+  estadisticas:
+    build:
+      context: .
+      dockerfile: src/Edison.Estadisticas/Dockerfile
+    image: edison-estadisticas
+    # Puerto y TZ son los defaults del ENV del Dockerfile.
+    environment:
+      DB_CONEXION: Server=db;Port=3306;Database=edison_estadisticas;User ID=edison;Password=${MYSQL_PASSWORD:?copiar .env.example a .env}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USUARIO: ${RABBITMQ_USUARIO:?copiar .env.example a .env}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?copiar .env.example a .env}
+    # Publicado para Postman y para el cliente administrativo corrido con dotnet run.
+    ports:
+      - "5003:5003"
+    networks:
+      - edison
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  comprobantes:
+    build:
+      context: .
+      dockerfile: src/Edison.Comprobantes/Dockerfile
+    image: edison-comprobantes
+    # SC2: sin container_name ni puertos, porque cualquiera de los dos impide tener más de una réplica.
+    #   docker compose up -d --scale comprobantes=3
+    #   docker compose logs -f comprobantes      cada línea dice qué instancia tomó cada venta
+    environment:
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USUARIO: ${RABBITMQ_USUARIO:?copiar .env.example a .env}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?copiar .env.example a .env}
+    # Todas las réplicas escriben en la misma carpeta del host, un archivo por venta.
+    volumes:
+      - ./data/comprobantes-venta:/app/comprobantes-venta
+    networks:
+      - edison
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  admin:
+    build:
+      context: .
+      dockerfile: src/Edison.Admin/Dockerfile
+    image: edison-admin
+    networks:
+      - edison
+    depends_on:
+      - estadisticas
+    # De consola, como el cliente: docker compose run --rm admin.
+    profiles:
+      - admin
+    stdin_open: true
+    tty: true
+
+networks:
+  edison:
+
+volumes:
+  edison-db-ob3:
+  edison-rabbitmq:

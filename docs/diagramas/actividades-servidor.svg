@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 626" font-family="Times New Roman, serif" font-size="12">
+  <rect width="100%" height="100%" fill="#fff"/>
+  <!-- Ilustración 1: diagrama de actividades UML del servidor (Program.cs, Servidor.cs, ManejadorCliente.cs). -->
+  <defs>
+    <marker id="punta" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+      <path d="M0,0.5 L9.5,5 L0,9.5" fill="none" stroke="#000" stroke-width="1.3"/>
+    </marker>
+  </defs>
+  <style>
+    text { fill: #000; }
+    .c { text-anchor: middle; }
+    .fin { text-anchor: end; }
+    .cod, .guarda, .nota { font-size: 11px; }
+    .caja { fill: #fff; stroke: #000; stroke-width: 1.2; }
+    .flujo { fill: none; stroke: #000; stroke-width: 1.1; marker-end: url(#punta); }
+    .region { fill: none; stroke: #000; stroke-width: 1; stroke-dasharray: 6 4; }
+  </style>
+
+  <!-- Antes del token de cierre -->
+  <circle cx="16" cy="33" r="8"/>
+  <path class="flujo" d="M24,33 H36"/>
+  <rect class="caja" x="36" y="14" width="170" height="38" rx="10"/>
+  <text class="c" x="121" y="30">Esperar a MySQL</text>
+  <text class="c cod" x="121" y="45">BaseDatos.EsperarAsync()</text>
+  <path class="flujo" d="M206,33 H232"/>
+  <rect class="caja" x="232" y="14" width="170" height="38" rx="10"/>
+  <text class="c" x="317" y="30">Crear el <tspan font-style="italic">token</tspan> de cierre</text>
+  <text class="c cod" x="317" y="45">CancellationTokenSource</text>
+  <path class="flujo" d="M317,52 V72 H100 V84"/>
+
+  <!-- Región interrumpible por el token de cierre -->
+  <rect class="region" x="8" y="62" width="624" height="483" rx="14"/>
+
+  <path class="caja" d="M420,80 H606 L616,90 V156 H420 Z"/>
+  <path d="M606,80 V90 H616" fill="none" stroke="#000" stroke-width="1.2"/>
+  <text class="nota" x="428" y="98">Todas las tareas usan el <tspan font-style="italic">token</tspan> de</text>
+  <text class="nota" x="428" y="112">cierre. Cada reserva tiene además</text>
+  <text class="nota" x="428" y="126">su propio <tspan font-style="italic">token</tspan>, enlazado al de</text>
+  <text class="nota" x="428" y="140">cierre (CreateLinkedTokenSource).</text>
+
+  <!-- Aceptación -->
+  <rect class="caja" x="20" y="84" width="160" height="38" rx="10"/>
+  <text class="c" x="100" y="100">Retomar reservas pendientes</text>
+  <text class="c cod" x="100" y="115">RetomarPendientesAsync()</text>
+  <path class="flujo" d="M100,122 V134"/>
+  <path class="caja" d="M100,134 L110,144 L100,154 L90,144 Z"/>
+  <path class="flujo" d="M100,154 V166"/>
+  <rect class="caja" x="30" y="166" width="140" height="38" rx="10"/>
+  <text class="c" x="100" y="182">Aceptar una conexión</text>
+  <text class="c cod" x="100" y="197">AcceptAsync(token)</text>
+  <path class="flujo" d="M100,204 V220"/>
+  <rect x="45" y="220" width="110" height="4"/>
+  <path class="flujo" d="M60,224 V238 H20 V144 H90"/>
+  <path class="flujo" d="M140,224 V240 H300 V249"/>
+  <text class="c guarda" x="220" y="234">una Task por cliente</text>
+
+  <!-- Cada cliente -->
+  <path class="caja" d="M300,249 L310,259 L300,269 L290,259 Z"/>
+  <path class="flujo" d="M300,269 V281"/>
+  <rect class="caja" x="217" y="281" width="166" height="38" rx="10"/>
+  <text class="c" x="300" y="297">Recibir y atender un pedido</text>
+  <text class="c cod" x="300" y="312">ManejadorCliente.AtenderAsync</text>
+  <path class="flujo" d="M300,319 V331"/>
+  <path class="caja" d="M300,331 L310,341 L300,351 L290,341 Z"/>
+  <path class="flujo" d="M310,341 H398 V259 H310"/>
+  <text class="guarda" x="316" y="335">[otro pedido]</text>
+  <path class="flujo" d="M290,341 H242"/>
+  <circle class="caja" cx="232" cy="341" r="10"/>
+  <path d="M225,334 L239,348 M239,334 L225,348" stroke="#000" stroke-width="1.2"/>
+  <text class="fin guarda" x="288" y="335">[Cerrar]</text>
+  <path class="flujo" d="M300,351 V372"/>
+  <text class="guarda" x="306" y="366">[CrearReserva]</text>
+  <rect x="232" y="372" width="140" height="4"/>
+  <path class="flujo" d="M247,376 V390 H205 V259 H290"/>
+  <path class="flujo" d="M357,376 V391 H466"/>
+  <text class="c guarda" x="410" y="372">una Task</text>
+  <text class="c guarda" x="410" y="385">por reserva</text>
+
+  <!-- Cada reserva, con su propia región interrumpible -->
+  <rect class="region" x="452" y="306" width="172" height="124" rx="12"/>
+  <path class="caja" d="M466,318 H610 V356 H466 L480,337 Z"/>
+  <text class="c" x="545" y="333">Cancelar la reserva</text>
+  <text class="c cod" x="545" y="348">CancelarTareaReserva(id)</text>
+  <path class="flujo" d="M545,318 V311 L554,303 L536,297 L545,289 V286"/>
+  <circle class="caja" cx="545" cy="276" r="10"/>
+  <path d="M538,269 L552,283 M552,269 L538,283" stroke="#000" stroke-width="1.2"/>
+  <rect class="caja" x="466" y="372" width="144" height="38" rx="10"/>
+  <text class="c" x="538" y="388">Esperar el plazo</text>
+  <text class="c cod" x="538" y="403">Task.Delay(espera, token)</text>
+  <path class="flujo" d="M538,410 V446"/>
+  <rect class="caja" x="452" y="446" width="172" height="54" rx="10"/>
+  <text class="c" x="538" y="462">Confirmar o rechazar</text>
+  <text class="c cod" x="538" y="477">Modelos.ProcesarAsync(reserva)</text>
+  <text class="c" x="538" y="492">y guardar el comprobante</text>
+  <path class="flujo" d="M538,500 V512"/>
+  <circle class="caja" cx="538" cy="522" r="10"/>
+  <path d="M531,515 L545,529 M545,515 L531,529" stroke="#000" stroke-width="1.2"/>
+
+  <!-- Cierre -->
+  <path class="caja" d="M25,468 H175 V506 H25 L39,487 Z"/>
+  <text class="c" x="107" y="483">Pedido de cierre</text>
+  <text class="c cod" x="107" y="498">SIGTERM, Ctrl+C o salir</text>
+  <path class="flujo" d="M100,506 V522 L109,531 L91,538 L100,547 V562"/>
+  <rect class="caja" x="10" y="562" width="180" height="54" rx="10"/>
+  <text class="c" x="100" y="578">Cerrar el servidor</text>
+  <text class="c cod" x="100" y="593">DetenerAsync()</text>
+  <text class="c cod" x="100" y="608">espera reservas y clientes</text>
+  <path class="flujo" d="M190,589 H212"/>
+  <circle class="caja" cx="222" cy="589" r="10"/>
+  <circle cx="222" cy="589" r="6"/>
+</svg>

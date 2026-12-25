@@ -1,0 +1,17 @@
+{
+  "profiles": {
+    "Edison.Server": {
+      "commandName": "Project",
+      "environmentVariables": {
+        "SERVIDOR_IP": "127.0.0.1",
+        "SERVIDOR_PUERTO": "6000",
+        "GRPC_PUERTO": "5000",
+        "RABBITMQ_HOST": "localhost",
+        "CARPETA_IMAGENES": "imagenes",
+        "CARPETA_COMPROBANTES": "comprobantes",
+        "SEGUNDOS_PROCESAMIENTO_RESERVAS": "10",
+        "TAMANIO_MAXIMO_IMAGEN_MB": "5"
+      }
+    }
+  }
+}

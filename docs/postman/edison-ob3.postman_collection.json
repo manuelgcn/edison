@@ -1,0 +1,1053 @@
+{
+  "info": {
+    "_postman_id": "9d0faa98-f1c5-452c-9a1b-f9a2749c93d9",
+    "name": "EDISON · Ob3",
+    "description": "APIs REST del Ob3 (decisiones.md §7.5). Importar junto con edison-ob3.postman_environment.json. Importes en centavos. Precondiciones: correrla con la base recién creada (docker compose down -v y docker compose up -d --build), unos 15 s después de levantar, para que el servidor ya haya confirmado las reservas de prueba 1 y 2, y en el orden de las carpetas (Pagos, Web, Estadísticas), porque cada pedido usa el estado que dejó el anterior. No se puede repetir sin recrear la base: la reserva 1 queda con su pago acreditado y el primer pedido daría 409. La variable webhookUrl viene vacía (sin webhook); para probar SC3, pegarle una URL propia de webhook.site. Los servicios gRPC y los WebSocket no están en la colección: el gRPC solo lo usan pagos y la web por dentro, y los WebSocket se prueban con el cliente web (CWP3) y el cliente administrativo (CA1).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Pagos (SGP)",
+      "description": "Servidor de gestión de pagos, puerto 5001. Sin autenticación: es un servicio interno (§7.2).",
+      "item": [
+        {
+          "name": "SGP1 · Registrar pago",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{pagosUrl}}/pagos",
+              "host": [
+                "{{pagosUrl}}"
+              ],
+              "path": [
+                "pagos"
+              ]
+            },
+            "description": "Solo para una reserva confirmada del usuario y sin otro pago. 201 con el pago Pendiente; guarda su id en {{pagoId}}. webhookUrl es opcional (SC3): con la variable del environment vacía, como viene, no se notifica; para probar SC3, pegarle una URL propia de webhook.site.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reservaId\": 1,\n  \"usuario\": \"bruno\",\n  \"webhookUrl\": \"{{webhookUrl}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 con el pago', () => {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "const r = pm.response.json();",
+                  "if (r && r.id) pm.environment.set('pagoId', r.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SGP1 · Registrar pago a reserva inexistente (404)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{pagosUrl}}/pagos",
+              "host": [
+                "{{pagosUrl}}"
+              ],
+              "path": [
+                "pagos"
+              ]
+            },
+            "description": "La reserva 9999 no existe: 404 con {error}, lo mismo que una reserva de otro usuario. Una pendiente, rechazada, cancelada o ya con pago da 409: más abajo se prueba la que ya tiene pago; las otras se preparan con el cliente de consola.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reservaId\": 9999,\n  \"usuario\": \"bruno\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 con cuerpo {error}', () => {",
+                  "  pm.response.to.have.status(404);",
+                  "  pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SGP2 · Procesar pago (rechazado)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{pagosUrl}}/pagos/{{pagoId}}/procesamiento?resultado=rechazado",
+              "host": [
+                "{{pagosUrl}}"
+              ],
+              "path": [
+                "pagos",
+                "{{pagoId}}",
+                "procesamiento"
+              ],
+              "query": [
+                {
+                  "key": "resultado",
+                  "value": "rechazado"
+                }
+              ]
+            },
+            "description": "Rechaza el pago recién registrado ({{pagoId}}). 200 con el pago Rechazado: libera la reserva, que se puede volver a pagar o cancelar. Si el servidor principal no responde al liberar, 503; repetir el pedido reintenta."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 y Rechazado', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().estado).to.eql('Rechazado');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SGP1 · Registrar otro pago a la reserva liberada",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{pagosUrl}}/pagos",
+              "host": [
+                "{{pagosUrl}}"
+              ],
+              "path": [
+                "pagos"
+              ]
+            },
+            "description": "La misma reserva 1: el rechazo anterior la liberó, así que acepta un pago nuevo. 201; guarda su id en {{pagoId}}.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reservaId\": 1,\n  \"usuario\": \"bruno\",\n  \"webhookUrl\": \"{{webhookUrl}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r && r.id) pm.environment.set('pagoId', r.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SGP2 · Procesar pago (acreditado)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{pagosUrl}}/pagos/{{pagoId}}/procesamiento?resultado=acreditado",
+              "host": [
+                "{{pagosUrl}}"
+              ],
+              "path": [
+                "pagos",
+                "{{pagoId}}",
+                "procesamiento"
+              ],
+              "query": [
+                {
+                  "key": "resultado",
+                  "value": "acreditado"
+                }
+              ]
+            },
+            "description": "Acredita el pago de la reserva liberada ({{pagoId}}). Fuerza el resultado para que la prueba se pueda repetir. 200 con el pago Acreditado. Si NOTIFICAR_PAGOS_ACREDITADOS=true, el servidor registra la venta (SGP4 → SP3)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 y Acreditado', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().estado).to.eql('Acreditado');",
+                  "  pm.expect(pm.response.json().fechaProcesado).to.not.be.null;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SGP2 · Procesar un pago ya procesado (409)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{pagosUrl}}/pagos/{{pagoId}}/procesamiento?resultado=acreditado",
+              "host": [
+                "{{pagosUrl}}"
+              ],
+              "path": [
+                "pagos",
+                "{{pagoId}}",
+                "procesamiento"
+              ],
+              "query": [
+                {
+                  "key": "resultado",
+                  "value": "acreditado"
+                }
+              ]
+            },
+            "description": "El mismo {{pagoId}} otra vez: un pago se procesa una sola vez. 409 con {error}."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 con error', () => {",
+                  "  pm.response.to.have.status(409);",
+                  "  pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SGP1 · Registrar pago a reserva con pago ya acreditado (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{pagosUrl}}/pagos",
+              "host": [
+                "{{pagosUrl}}"
+              ],
+              "path": [
+                "pagos"
+              ]
+            },
+            "description": "La reserva 1 ya tiene el pago acreditado de más arriba y no acepta otro: 409 con {error}, haya pasado ya a Vendida (notificación prendida) o siga Confirmada con su pago (notificación apagada, o la venta todavía sin registrar). No cambia {{pagoId}}.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reservaId\": 1,\n  \"usuario\": \"bruno\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 con error', () => {",
+                  "  pm.response.to.have.status(409);",
+                  "  pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SGP1 · Registrar pago a la reserva 2",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{pagosUrl}}/pagos",
+              "host": [
+                "{{pagosUrl}}"
+              ],
+              "path": [
+                "pagos"
+              ]
+            },
+            "description": "Reserva 2 de carla, confirmada en los datos de prueba. 201; guarda su id en {{pagoId}}.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reservaId\": 2,\n  \"usuario\": \"carla\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const r = pm.response.json();",
+                  "if (r && r.id) pm.environment.set('pagoId', r.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SGP2 · Procesar pago (aleatorio)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{pagosUrl}}/pagos/{{pagoId}}/procesamiento",
+              "host": [
+                "{{pagosUrl}}"
+              ],
+              "path": [
+                "pagos",
+                "{{pagoId}}",
+                "procesamiento"
+              ]
+            },
+            "description": "Sin ?resultado el resultado es al azar, como el botón Pagar de la web. Espera SEGUNDOS_PROCESAMIENTO_PAGO antes de responder. Usa el pago de la reserva 2."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 y procesado', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(['Acreditado', 'Rechazado']).to.include(pm.response.json().estado);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SGP3 · Consultar pago",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{pagosUrl}}/pagos/{{pagoId}}",
+              "host": [
+                "{{pagosUrl}}"
+              ],
+              "path": [
+                "pagos",
+                "{{pagoId}}"
+              ]
+            },
+            "description": "200 con el pago y su estado (Pendiente, Acreditado o Rechazado). Usa el {{pagoId}} que guardó SGP1. 404 con {error} si no existe."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 con el pago y su estado', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json()).to.have.property('estado');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SGP3 · Pago inexistente (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{pagosUrl}}/pagos/9999",
+              "host": [
+                "{{pagosUrl}}"
+              ],
+              "path": [
+                "pagos",
+                "9999"
+              ]
+            },
+            "description": "404 con cuerpo {error}, como todos los errores de la API (§7.5)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 con cuerpo {error}', () => {",
+                  "  pm.response.to.have.status(404);",
+                  "  pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SGP3 · Pagos de una reserva",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{pagosUrl}}/reservas/1/pagos",
+              "host": [
+                "{{pagosUrl}}"
+              ],
+              "path": [
+                "reservas",
+                "1",
+                "pagos"
+              ]
+            },
+            "description": "200 con la lista ([] si la reserva existe y no tiene pagos). 404 si la reserva no existe; 503 si el servidor principal no está."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 con la lista de pagos', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json()).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SGP3 · Reserva inexistente (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{pagosUrl}}/reservas/9999/pagos",
+              "host": [
+                "{{pagosUrl}}"
+              ],
+              "path": [
+                "reservas",
+                "9999",
+                "pagos"
+              ]
+            },
+            "description": "404 con cuerpo {error}: pagos le pregunta al servidor por gRPC si la reserva existe."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 con cuerpo {error}', () => {",
+                  "  pm.response.to.have.status(404);",
+                  "  pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CWP4 · Pagos de un usuario",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{pagosUrl}}/pagos?usuario=bruno",
+              "host": [
+                "{{pagosUrl}}"
+              ],
+              "path": [
+                "pagos"
+              ],
+              "query": [
+                {
+                  "key": "usuario",
+                  "value": "bruno"
+                }
+              ]
+            },
+            "description": "200 con los pagos del usuario ([] si no tiene). El filtro por query string es opcional; sin usuario, la colección completa."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 con la lista de pagos del usuario', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json()).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SGP3 · Todos los pagos (sin filtro)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{pagosUrl}}/pagos",
+              "host": [
+                "{{pagosUrl}}"
+              ],
+              "path": [
+                "pagos"
+              ]
+            },
+            "description": "GET de la colección sin filtro: 200 con todos los pagos, ordenados por id."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 con la lista de todos los pagos', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json()).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Web (CWP)",
+      "description": "Backend del cliente web, puerto 5002. Todo menos login y catálogo lleva el JWT (Authorization: Bearer).",
+      "item": [
+        {
+          "name": "CWP1 · Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{webUrl}}/api/login",
+              "host": [
+                "{{webUrl}}"
+              ],
+              "path": [
+                "api",
+                "login"
+              ]
+            },
+            "description": "Mismos usuarios que el Ob1/Ob2. 200 con { token }, un JWT que vence a los JWT_MINUTOS; se guarda en {{jwt}}. El logout es descartar el token (stateless).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuario\": \"bruno\",\n  \"password\": \"contraseña\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 con token', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().token).to.be.a('string');",
+                  "});",
+                  "const r = pm.response.json();",
+                  "if (r && r.token) pm.environment.set('jwt', r.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CWP1 · Contraseña incorrecta (401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{webUrl}}/api/login",
+              "host": [
+                "{{webUrl}}"
+              ],
+              "path": [
+                "api",
+                "login"
+              ]
+            },
+            "description": "Credenciales que el servidor principal rechaza: 401 con {error}, sin token.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuario\": \"bruno\",\n  \"password\": \"otra\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 con error', () => {",
+                  "  pm.response.to.have.status(401);",
+                  "  pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CWP2 · Catálogo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{webUrl}}/api/catalogo",
+              "host": [
+                "{{webUrl}}"
+              ],
+              "path": [
+                "api",
+                "catalogo"
+              ]
+            },
+            "description": "id (el nombre), nombre, precio en centavos y unidades disponibles. Público."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 y una lista', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json()).to.be.an('array');",
+                  "});",
+                  "pm.test('cada modelo trae id, nombre, precio y disponibles', () => {",
+                  "  for (const modelo of pm.response.json()) {",
+                  "    pm.expect(modelo).to.have.all.keys('id', 'nombre', 'precio', 'disponibles');",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CWP4 · Mis reservas confirmadas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{webUrl}}/api/reservas",
+              "host": [
+                "{{webUrl}}"
+              ],
+              "path": [
+                "api",
+                "reservas"
+              ]
+            },
+            "description": "Las reservas Confirmada del usuario del token, con el precio congelado y si ya tienen pago.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jwt}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 y una lista', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  for (const reserva of pm.response.json())",
+                  "    pm.expect(reserva).to.have.all.keys('reservaId', 'modelo', 'precio', 'tienePago');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CWP4 · Pagar una reserva",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{webUrl}}/api/pagos",
+              "host": [
+                "{{webUrl}}"
+              ],
+              "path": [
+                "api",
+                "pagos"
+              ]
+            },
+            "description": "El usuario sale del token, nunca del cuerpo. Registra el pago y lo procesa al azar (tarda SEGUNDOS_PROCESAMIENTO_PAGO). 200 con el pago Acreditado o Rechazado; si la reserva ya tiene pago o está vendida (por ejemplo, después de la carpeta de pagos), 409 con {error}.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reservaId\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jwt}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 procesado o 409 con error', () => {",
+                  "  pm.expect([200, 409]).to.include(pm.response.code);",
+                  "  const r = pm.response.json();",
+                  "  if (pm.response.code === 200) pm.expect(['Acreditado', 'Rechazado']).to.include(r.estado);",
+                  "  else pm.expect(r).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CWP4 · Mis pagos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{webUrl}}/api/pagos",
+              "host": [
+                "{{webUrl}}"
+              ],
+              "path": [
+                "api",
+                "pagos"
+              ]
+            },
+            "description": "Los pagos del usuario del token, con su estado.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{jwt}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 y solo pagos de bruno', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  for (const pago of pm.response.json()) pm.expect(pago.usuario).to.eql('bruno');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CWP4 · Mis pagos sin token (error)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{webUrl}}/api/pagos",
+              "host": [
+                "{{webUrl}}"
+              ],
+              "path": [
+                "api",
+                "pagos"
+              ]
+            },
+            "description": "Sin Authorization: 401 con {error}."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 con error', () => {",
+                  "  pm.response.to.have.status(401);",
+                  "  pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Estadísticas (SEC)",
+      "description": "Servidor de estadísticas, puerto 5003. Cuentan los eventos desde que el servicio existe (§7.2): con la base recién creada ya figuran las dos reservas de prueba, que el servidor confirma a los 10 s de arrancar.",
+      "item": [
+        {
+          "name": "SEC1 · Estadísticas de un modelo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{estadisticasUrl}}/estadisticas/modelos/Aurora GT",
+              "host": [
+                "{{estadisticasUrl}}"
+              ],
+              "path": [
+                "estadisticas",
+                "modelos",
+                "Aurora GT"
+              ]
+            },
+            "description": "Reservas confirmadas vigentes (incluidas las vendidas), ventas acreditadas y total facturado. Un modelo sin eventos da todo en cero."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 con las estadísticas del modelo', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json()).to.have.all.keys('modelo', 'reservasConfirmadas', 'ventas', 'totalFacturado');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SEC2 · Estadísticas generales",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{estadisticasUrl}}/estadisticas",
+              "host": [
+                "{{estadisticasUrl}}"
+              ],
+              "path": [
+                "estadisticas"
+              ]
+            },
+            "description": "Total de ventas, facturación y ranking completo."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 con total, facturación y ranking', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  const generales = pm.response.json();",
+                  "  pm.expect(generales).to.include.keys('totalVentas', 'facturacion', 'ranking');",
+                  "  pm.expect(generales.ranking).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CA2 · Generales con filtros",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{estadisticasUrl}}/estadisticas?desde=2026-11-01&hasta=2026-11-30&top=3",
+              "host": [
+                "{{estadisticasUrl}}"
+              ],
+              "path": [
+                "estadisticas"
+              ],
+              "query": [
+                {
+                  "key": "desde",
+                  "value": "2026-11-01"
+                },
+                {
+                  "key": "hasta",
+                  "value": "2026-11-30"
+                },
+                {
+                  "key": "top",
+                  "value": "3"
+                }
+              ]
+            },
+            "description": "Los tres filtros son opcionales: desde y hasta por la fecha de la venta (inclusive), top corta el ranking. Se puede desmarcar cualquiera."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 con el ranking cortado en top', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().ranking.length).to.be.at.most(3);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CA2 · Filtro inválido (error)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{estadisticasUrl}}/estadisticas?desde=ayer",
+              "host": [
+                "{{estadisticasUrl}}"
+              ],
+              "path": [
+                "estadisticas"
+              ],
+              "query": [
+                {
+                  "key": "desde",
+                  "value": "ayer"
+                }
+              ]
+            },
+            "description": "400 con {error}."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 con cuerpo {error}', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json()).to.have.property('error');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

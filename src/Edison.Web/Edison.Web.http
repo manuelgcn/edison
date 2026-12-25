@@ -1,0 +1,53 @@
+@host = http://localhost:5002
+
+### CWP2 · Catálogo (200)
+GET {{host}}/api/catalogo
+
+### CWP1 · Login (200 con { token })
+POST {{host}}/api/login
+Content-Type: application/json
+
+{
+  "usuario": "bruno",
+  "password": "contraseña"
+}
+
+### CWP1 · Contraseña incorrecta (401)
+POST {{host}}/api/login
+Content-Type: application/json
+
+{
+  "usuario": "bruno",
+  "password": "otra"
+}
+
+### CWP1 · Falta la contraseña (422)
+POST {{host}}/api/login
+Content-Type: application/json
+
+{
+  "usuario": "bruno"
+}
+
+### CWP4: pegar acá el token del login
+@token = pegar-el-token
+
+### CWP4 · Mis reservas confirmadas (200)
+GET {{host}}/api/reservas
+Authorization: Bearer {{token}}
+
+### CWP4 · Pagar una reserva: registra y procesa (200 con el pago Acreditado o Rechazado)
+POST {{host}}/api/pagos
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "reservaId": 1
+}
+
+### CWP4 · Mis pagos (200)
+GET {{host}}/api/pagos
+Authorization: Bearer {{token}}
+
+### CWP4 · Sin token (401)
+GET {{host}}/api/pagos

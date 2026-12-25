@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Edison.Admin/Edison.Admin.csproj" />
+    <Project Path="src/Edison.Client/Edison.Client.csproj" />
+    <Project Path="src/Edison.Comprobantes/Edison.Comprobantes.csproj" />
+    <Project Path="src/Edison.Contratos/Edison.Contratos.csproj" />
+    <Project Path="src/Edison.Domain/Edison.Domain.csproj" />
+    <Project Path="src/Edison.Estadisticas/Edison.Estadisticas.csproj" />
+    <Project Path="src/Edison.Pagos/Edison.Pagos.csproj" />
+    <Project Path="src/Edison.Protocol/Edison.Protocol.csproj" />
+    <Project Path="src/Edison.Server/Edison.Server.csproj" />
+    <Project Path="src/Edison.Web/Edison.Web.csproj" />
+  </Folder>
+</Solution>

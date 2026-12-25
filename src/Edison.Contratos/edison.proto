@@ -1,0 +1,77 @@
+// Contrato gRPC del servidor principal (decisiones.md §7.3). Vive solo acá: los demás proyectos
+// referencian Edison.Contratos y no copian este archivo.
+syntax = "proto3";
+
+package edison;
+
+option csharp_namespace = "Edison.Contratos";
+
+service Edison {
+  rpc Login (LoginPedido) returns (LoginRespuesta);
+  rpc Catalogo (CatalogoPedido) returns (CatalogoRespuesta);
+  rpc ReservasConfirmadas (ReservasConfirmadasPedido) returns (ReservasConfirmadasRespuesta);
+  rpc AsociarPago (AsociarPagoPedido) returns (AsociarPagoRespuesta);
+  rpc LiberarPago (LiberarPagoPedido) returns (LiberarPagoRespuesta);
+  rpc ExisteReserva (ExisteReservaPedido) returns (ExisteReservaRespuesta);
+}
+
+message LoginPedido {
+  string usuario = 1;
+  string password = 2;
+}
+
+message LoginRespuesta {}
+
+message CatalogoPedido {}
+
+message CatalogoRespuesta {
+  repeated ModeloCatalogo modelos = 1;
+}
+
+message ModeloCatalogo {
+  // CWP2: el id es el nombre. Es la PK de modelos y el identificador que ya usan el protocolo y los
+  // eventos; un id numérico sería una segunda identidad que nadie más usa (decisiones §7.3).
+  string id = 4;
+  string nombre = 1;
+  int64 precio = 2;
+  int32 disponibles = 3;
+}
+
+message ReservasConfirmadasPedido {
+  string usuario = 1;
+}
+
+message ReservasConfirmadasRespuesta {
+  repeated ReservaDeUsuario reservas = 1;
+}
+
+message ReservaDeUsuario {
+  int32 reserva_id = 1;
+  string modelo = 2;
+  int64 precio = 3;
+  bool tiene_pago = 4;
+}
+
+message AsociarPagoPedido {
+  int32 reserva_id = 1;
+  string usuario = 2;
+  int32 pago_id = 3;
+}
+
+message AsociarPagoRespuesta {
+  int64 monto = 1;
+}
+
+message LiberarPagoPedido {
+  int32 reserva_id = 1;
+  int32 pago_id = 2;
+}
+
+message LiberarPagoRespuesta {}
+
+// SGP3: pagos no tiene la tabla reservas, así que le pregunta al servidor si la reserva existe.
+message ExisteReservaPedido {
+  int32 reserva_id = 1;
+}
+
+message ExisteReservaRespuesta {}

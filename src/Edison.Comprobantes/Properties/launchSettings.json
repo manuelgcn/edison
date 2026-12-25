@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "Edison.Comprobantes": {
+      "commandName": "Project",
+      "environmentVariables": {
+        "RABBITMQ_HOST": "localhost",
+        "CARPETA_COMPROBANTES_VENTA": "comprobantes-venta",
+        "SEGUNDOS_GENERACION_COMPROBANTE": "8"
+      }
+    }
+  }
+}
